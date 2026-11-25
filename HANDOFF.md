@@ -1,4 +1,4 @@
-# Übergabe (Stand 2026-11-20, lokal) – **Version 1.2** (Tag `v1.2`), alles auf `main`, keine offenen Branches
+# Übergabe (Stand 2026-11-25, lokal) – **Version 1.2** (Tag `v1.2`), alles auf `main`, keine offenen Branches
 
 **Versionsnummern neu (2026-10-26):** aktuelle Version **0.8**. Die früheren 2.0/2.1/2.2 heißen jetzt 0.5/0.6/0.7
 (CHANGELOG, Git-Tags `v0.6`, `v0.7`, `v0.8`; die alten Tags `v2.1`/`v2.2` sind gelöscht). `version.OLD_NUMBERS`
@@ -7,12 +7,17 @@ ordnet alte Nummern in Projekten und Einstellungen richtig ein. Wo unten „2.1�
 Der Cloud-Branch `wip/ui-runde-8d9lrn` ist per Fast-Forward in `main` und gelöscht.
 
 ## Plan und Roadmap
-- `ROADMAP.md` abgeglichen (2026-11-20): **1.2 veröffentlicht** (Tag `v1.2`): Durchsicht mit 33 Befunden abgearbeitet,
+- `ROADMAP.md` abgeglichen (2026-11-25, unverändert): **1.2 veröffentlicht** (Tag `v1.2`): Durchsicht mit 33 Befunden abgearbeitet,
   Startseite neu (Felder warten, Ziele beim Hineinziehen). Offen: Windows/Linux von Hand prüfen (Installer mit echtem
   Nutzerkonto, Übergabe an laufendes Programm, Drag & Drop auch auf der Startseite, graue Menüs), echte
   Testzeichnungen in `tests/real/` (Repo ist **öffentlich** – nur Unvertrauliches), Absturz-Fix „Schriftfeld lesen“
   mit Originaldatei. Ideen: Prüfplan mit Ballonnummern + ISO-286-Passungen, Schriftfeld als Daten, Stückliste gegen
   Positionsnummern, Ordnervergleich als ein PDF, Tastenkürzel, Signatur. Keine Firma/Zielgruppe nennen.
+
+## Stand 2026-11-25 (GitHub-Speicher)
+- Warnung zum Artifact-Kontingent: alle 49 alten Actions-Artifacts (~10 GB) auf GitHub gelöscht (Release v1.2 hat
+  seine Dateien selbst). `build.yml` setzt jetzt `retention-days`: Release-Läufe 1 Tag, Bau von Hand 7 Tage.
+  Artifacts entstehen ohnehin nur bei „Apps bauen“ von Hand oder beim Release-Tag.
 
 ## Stand 2026-11-20 (Durchsicht F-001 … F-033, Release 1.2)
 - Alle 33 Befunde am Code geprüft; bestätigt und behoben bis auf: Zonen im Ordnervergleich (bewusst nur fürs offene

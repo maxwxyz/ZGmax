@@ -1,6 +1,6 @@
 # Baut die portablen Apps fuer Windows, macOS (Apple-Chip) und Linux (x64 und ARM) auf den aktuellen GitHub-Systemen.
 # Start von Hand: auf GitHub "Actions" -> "Apps bauen" -> "Run workflow". Die ZIP/TAR-Dateien liegen danach unten im
-# Lauf unter "Artifacts". Der Workflow "Release" (release.yml) ruft diesen hier auf, sobald eine Version getaggt wird.
+# Lauf unter "Artifacts" (7 Tage lang). Der Workflow "Release" (release.yml) ruft diesen hier auf, sobald eine Version getaggt wird.
 name: Apps bauen
 on:
   workflow_dispatch:
@@ -133,3 +133,6 @@ jobs:
             dist/*.tar.gz
             dist/*-Setup.exe
           if-no-files-found: error
+          # Speicherkontingent schonen: Release-Laeufe (ref gesetzt) nur 1 Tag, die Dateien haengen am Release;
+          # Bau von Hand 7 Tage
+          retention-days: ${{ inputs.ref != '' && 1 || 7 }}
