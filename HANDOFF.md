@@ -8,6 +8,12 @@
   Prüfplan mit Ballonnummern + ISO 286, Schriftfeld als Daten, Stückliste, Ordnervergleich als ein PDF, Tastenkürzel,
   Signatur. Keine Firma/Zielgruppe nennen.
 
+## Stand 2026-12-18 (Doku-Abgleich)
+- Anleitung DE/EN abschnittsweise abgeglichen (gleiche Abschnitte, Listen, Tabellen, Tasten): in DE fehlten
+  „Ungleichmäßiges Papier ausgleichen“ bei *Automatisch einstellen* und der Hinweis „Nur die Markierungen: als XFDF
+  speichern“ unter *Speichern* – nachgetragen. Menüreferenz-Test und Bilder-Test grün, ENGLISH-OK. README: scharfer
+  PDF/SVG-Zoom in der Funktionsliste. Änderungen unter „unreleased“ sind alle in beiden Anleitungen beschrieben.
+
 ## Stand 2026-12-18 (verschobene Objekte: Neues ging verloren)
 - Ursache der „35 px versetzten“ nur-B-Linie: `dc.refine_objects` ersetzte bei einem angenommenen Bereich alle Pixel
   durch das verschobene B. Neue Linien/Maße im selben Bereich wanderten mit, fielen beim Verschieben aus dem Bereich

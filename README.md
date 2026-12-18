@@ -15,6 +15,7 @@ system, otherwise English); it can be changed under View → Sprache / Language.
 
 * Formats: PDF, TIFF (multi-page), PNG, JPG, BMP, WebP, JP2, GIF, SVG, XPS, DXF
 * Views: old, new, compare (red/blue/gray, green = moved), side by side, overlay, slider, blink
+* PDF and SVG stay sharp when zooming in (rendered from the file in tiles, in every view including the overlays)
 * Robust raster comparison: global and tile alignment, hatching, moved blocks/objects, edge fringes, glyph check,
   paper flattening, auto-adjust of the parameters; exact vector comparison for CAD PDFs
 * Review workflow: “Start review” walk-through, numbered changes, checked/rejected/comment, search, review record
