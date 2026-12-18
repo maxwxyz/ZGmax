@@ -477,14 +477,15 @@ def run_compare(a, b, p, log=print, cancel=None, progress=None):
     else:
         nx, ny = (int(v) for v in p.tiles.lower().split("x"))
     log(tr("Vergleiche ..."))
+    toff = {}
     oa, ob, both, moved = dc.compare(ac, bc, p.tol, (nx, ny), p.max_shift, p.hatch, p.move,
-                                     tick=st(0.0, 0.45, tr("Vergleiche Kacheln")))
+                                     tick=st(0.0, 0.45, tr("Vergleiche Kacheln")), offsets=toff)
     objs, found = (0, 0, 0, 0), []
     if p.obj_shift > 0:
         chk = acc = nsh = nrot = 0
         for grow, lo, hi in ((20, 0.45, 0.65), (8, 0.65, 0.75)):
             c_, a_, s_, r_, f_ = dc.refine_objects(ac, bc, oa, ob, both, moved, p.tol,
-                                                   p.obj_shift, p.obj_rotate, grow=grow,
+                                                   p.obj_shift, p.obj_rotate, grow=grow, offsets=toff,
                                                    tick=st(lo, hi, tr("Suche verschobene Objekte")))
             chk, acc, nsh, nrot = chk + c_, acc + a_, nsh + s_, nrot + r_
             found += f_

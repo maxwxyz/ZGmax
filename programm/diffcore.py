@@ -558,7 +558,9 @@ def diff_masks(a, b, tol, hatch=16):
     return only_a, only_b, both
 
 
-def compare(a, b, tol, tiles, max_shift, hatch=16, move=100, tick=None):
+def compare(a, b, tol, tiles, max_shift, hatch=16, move=100, tick=None, offsets=None):
+    """Kachelweiser Vergleich. offsets (dict, optional) erhaelt die Verschiebung je Kachel: B-Inhalt bei
+    (x+dx, y+dy) liegt im Ergebnis bei (x, y) - siehe tile_offsets()."""
     h, w = a.shape
     only_a = np.zeros(a.shape, bool)
     only_b = np.zeros(a.shape, bool)
@@ -582,6 +584,7 @@ def compare(a, b, tol, tiles, max_shift, hatch=16, move=100, tick=None):
         if nx * ny > 1 and m > 0:
             dx, dy = best_shift(ta, bp[y0 + M - m:y1 + M + m, x0 + M - m:x1 + M + m], m)
         oa, ob, bo = diff_masks(ta, piece(dx, dy), tol, hatch)
+        small = bool(dx or dy)
         cost0 = int(oa.sum() + ob.sum())
         mv = False
         # Ganzer Block verschoben (z.B. Tabelle/Ansicht um 80 px)? -> grosse Suche
@@ -592,20 +595,41 @@ def compare(a, b, tol, tiles, max_shift, hatch=16, move=100, tick=None):
                 if int(oa2.sum() + ob2.sum()) < 0.5 * cost0:
                     oa, ob, bo = oa2, ob2, bo2
                     mv = True
-        return (y0, y1, x0, x1), oa, ob, bo, bool(dx or dy), mv
+                    dx, dy = bdx, bdy
+        return (y0, y1, x0, x1), oa, ob, bo, small, mv, (dx, dy)
 
     shifted = nmoved = 0
-    for k, ((y0, y1, x0, x1), oa, ob, bo, sh, mv) in enumerate(
+    d = np.zeros((ny, nx, 2), np.int32)
+    for k, ((y0, y1, x0, x1), oa, ob, bo, sh, mv, dxy) in enumerate(
             _pmap(tile, [(j, i) for j in range(ny) for i in range(nx)], window=4 * WORKERS)):
         _tick(tick, k + 1, nx * ny)
+        d[k // nx, k % nx] = dxy
         shifted += sh
         if mv:
             moved[y0:y1, x0:x1] = True
             nmoved += 1
         only_a[y0:y1, x0:x1], only_b[y0:y1, x0:x1], both[y0:y1, x0:x1] = oa, ob, bo
+    if offsets is not None:
+        offsets.update(shape=(h, w), d=d)
     if nx * ny > 1:
         log.info(tr("  Feinausrichtung: {} von {} Kacheln verschoben; {} Kacheln als 'verschobener Bereich' erkannt").format(shifted, nx * ny, nmoved))
     return only_a, only_b, both, moved
+
+
+def tile_offsets(offsets, x, y, w, h):
+    """Kachelverschiebung (tx, ty) je Pixel des Fensters (x, y, w, h) aus compare(offsets=...): Der Ergebnis-Pixel
+    (x, y) zeigt B-Inhalt bei (x+tx, y+ty). Ohne offsets: 0."""
+    if not offsets:
+        return np.zeros((h, w), np.float32), np.zeros((h, w), np.float32)
+    H, W = offsets["shape"]
+    d = offsets["d"]
+    ny, nx = d.shape[:2]
+    bx = np.arange(1, nx) * W // nx                  # Kachelgrenzen wie in compare()
+    by = np.arange(1, ny) * H // ny
+    ci = np.searchsorted(bx, np.arange(x, x + w), side="right")
+    cj = np.searchsorted(by, np.arange(y, y + h), side="right")
+    t = d[cj[:, None], ci[None, :]]
+    return t[..., 0].astype(np.float32), t[..., 1].astype(np.float32)
 
 
 def suppress_edge_noise(only_a, only_b, both, touch=1.5):
@@ -693,8 +717,37 @@ def glyph_check(a, b, only_a, only_b, both, moved, max_h=60, search=2, min_core=
 _BIG_OBJ = 250_000      # ab dieser Flaeche (px) werden die Drehungen eines Objekts parallel gesucht
 
 
+def _refine_on_a(ta, rb0, comp, ang, ix, iy, pad, ktol, toff):
+    """refine_objects: Faellt die B-Tinte, die im Ergebnis-Pixel liegt, nach der gefundenen Verschiebung/Drehung
+    auf A-Tinte (innerhalb der Toleranz)? toff = Kachelverschiebung je Pixel (tile_offsets): Der Ergebnis-Pixel p
+    zeigt B bei p + toff."""
+    h, w = comp.shape
+    if ang != 0.0:
+        Mr = cv2.getRotationMatrix2D((rb0.shape[1] / 2, rb0.shape[0] / 2), ang, 1.0)
+    else:
+        Mr = np.float64([[1, 0, 0], [0, 1, 0]])
+    # B-Fensterpunkt q landet in der verschobenen Fassung bei G * q (Fensterkoordinaten von A)
+    G = Mr.copy()
+    G[:, 2] = Mr[:, :2] @ (pad, pad) + Mr[:, 2] - (ix, iy)
+    xs, ys = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    bx, by = xs + toff[0], ys + toff[1]
+    mx = (G[0, 0] * bx + G[0, 1] * by + G[0, 2]).astype(np.float32)
+    my = (G[1, 0] * bx + G[1, 1] * by + G[1, 2]).astype(np.float32)
+    a_near = ((cv2.dilate(ta, ktol) if ktol is not None else ta) > 0).astype(np.uint8)
+    return cv2.remap(a_near, np.round(mx), np.round(my), cv2.INTER_NEAREST, borderValue=0) > 0
+
+
+def _drop_specks(m, min_px):
+    """Zusammenhaengende Teile von m mit weniger als min_px Pixeln entfernen (zufaellige Kreuzungspunkte)."""
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
+    if n <= 1:
+        return m
+    ok = np.nonzero(st[:, cv2.CC_STAT_AREA] >= min_px)[0]
+    return np.isin(lab, ok[ok > 0]) & m
+
+
 def refine_objects(a, b, only_a, only_b, both, moved, tol, max_shift, max_rot,
-                   grow=20, accept=0.5, step=0.5, rot_gain=0.7, tick=None):
+                   grow=20, accept=0.5, step=0.5, rot_gain=0.7, min_fit=12, offsets=None, tick=None):
     """Sucht fuer jedes verbliebene Unterschieds-Objekt eine kleine Verschiebung und Drehung.
 
     Beispiel: Ein Mass ist 4 px nach oben gerutscht. Die Kachel-Ausrichtung findet das nicht,
@@ -703,7 +756,9 @@ def refine_objects(a, b, only_a, only_b, both, moved, tol, max_shift, max_rot,
     betrachtet: B wird im Bereich +-max_shift px verschoben und +-max_rot Grad gedreht, bis
     es zu A passt. Sinkt der Unterschied dadurch auf unter 'accept' (Standard 50 %), gilt das
     Objekt als nur verschoben/gedreht und wird gruen statt rot/blau gezeichnet.
-    Aenderungen werden in only_a, only_b, both, moved direkt eingetragen.
+    Aenderungen werden in only_a, only_b, both, moved direkt eingetragen; umgedeutet werden nur die
+    Unterschiedspixel, die nach der Verschiebung passen (alte und neue Lage gruen), der Rest bleibt rot/blau an
+    seiner Stelle. offsets = Kachelverschiebungen aus compare() (wo die Nur-B-Pixel in B herkommen).
     Gibt (geprueft, uebernommen, nur_verschoben, gedreht, liste) zurueck; liste enthaelt je
     Objekt (x, y, b, h, dx, dy, grad, unterschied_vorher, unterschied_nachher).
     Eine Drehung wird nur verwendet, wenn sie den Abstand zu A um mindestens 30 % stärker
@@ -722,9 +777,11 @@ def refine_objects(a, b, only_a, only_b, both, moved, tol, max_shift, max_rot,
     pad = int(max_shift)
     H, W = b.shape
     yy, xx = np.mgrid[-pad:pad + 1, -pad:pad + 1]
+    ktol = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * tol + 1, 2 * tol + 1)) if tol > 0 else None
 
     def search(i):
-        """Suche fuer Objekt i (liest nur a, b, diff, lab -> parallel moeglich).
+        """Suche fuer Objekt i (liest nur a, b, diff, lab, only_a, only_b -> parallel moeglich, eingetragen wird
+        erst danach).
         None = nicht geprueft, False = geprueft ohne Treffer, sonst Ergebnis zum Eintragen."""
         x, y, w, h, _ = st[i]
         comp = lab[y:y + h, x:x + w] == i
@@ -782,11 +839,29 @@ def refine_objects(a, b, only_a, only_b, both, moved, tol, max_shift, max_rot,
         tb = rb[iy:iy + h, ix:ix + w]
         if ang != 0.0:
             tb = ((tb > 127).astype(np.uint8)) * 255
-        na, nb, nboth = diff_masks(ta, tb, tol, 0)
+        na, nb, _both = diff_masks(ta, tb, tol, 0)
         after = int((na | nb)[comp].sum())
         if after >= accept * before:
             return False
-        return comp, na, nb, nboth, (x, y, w, h, ix - pad, iy - pad, ang, before, after)
+        # Nur die Unterschiedspixel umdeuten, die nach der Verschiebung passen (ohne zufaellige Kleinsttreffer):
+        # Neues bleibt an seiner Stelle blau, Entferntes rot, Unveraendertes grau. (Frueher wurde der ganze Bereich
+        # durch das verschobene B ersetzt: Neues wanderte mit und fiel teils ganz aus dem Ergebnis, z. B. eine neue
+        # Linie neben einem verschobenen Text.)
+        ea = _drop_specks(only_a[y:y + h, x:x + w] & comp & ~na, min_fit)
+        on_a = _refine_on_a(ta, rb0, comp, ang, ix, iy, pad, ktol, tile_offsets(offsets, x, y, w, h))
+        eb = _drop_specks(only_b[y:y + h, x:x + w] & comp & on_a, min_fit)
+        if not ea.any() and not eb.any():
+            return False
+        # Gemeinsame (graue) Pixel von A-Objekten, die nach der Verschiebung ueberwiegend passen und deutlich
+        # verschoben sind, auch gruen - sonst ist ein verschobener Text grau, wo sich alte und neue Lage ueberdecken
+        ink = (ta > 0) & comp
+        n_i, lab_i = cv2.connectedComponents(ink.astype(np.uint8), connectivity=8)
+        tot = np.bincount(lab_i[ink], minlength=n_i)
+        part = ((np.bincount(lab_i[ea], minlength=n_i) >= 0.1 * tot)
+                & (np.bincount(lab_i[ink & ~na], minlength=n_i) >= 0.7 * tot))
+        part[0] = False
+        grey = part[lab_i] & ink & ~only_a[y:y + h, x:x + w]
+        return comp, ea | eb | grey, (x, y, w, h, ix - pad, iy - pad, ang, before, after)
 
     # Objekte sind disjunkt (je eigenes Label) -> Eintragen in fester Reihenfolge, Ergebnis wie seriell.
     # Grosse Objekte zuerst starten (laengste Aufgaben vorn verteilt die Arbeit besser auf die Kerne).
@@ -800,13 +875,13 @@ def refine_objects(a, b, only_a, only_b, both, moved, tol, max_shift, max_rot,
         checked += 1
         if r is False:
             continue
-        comp, na, nb, nboth, item = r
+        comp, fit, item = r
         x, y, w, h = item[:4]
         sl = (slice(y, y + h), slice(x, x + w))
-        only_a[sl][comp] = na[comp]
-        only_b[sl][comp] = nb[comp]
-        both[sl][comp] = nboth[comp]
-        moved[sl][comp] |= nboth[comp]
+        only_a[sl][fit] = False                  # alte und neue Lage des verschobenen Objekts: gruen
+        only_b[sl][fit] = False
+        both[sl][fit] = True
+        moved[sl][fit] = True
         accepted += 1
         found.append(item)
         if item[6] != 0.0:

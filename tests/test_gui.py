@@ -2075,6 +2075,21 @@ def test_sharp_pdf_zoom(app, win, tmp_path):
     assert c.vector_src is None and not c._sharp_tiles             # Linienfilter: Bild weicht von der PDF ab
 
 
+def test_compare_keeps_new_line_next_to_shifted(app, win, tmp_path):
+    """Neue Linie neben verschobenem/gedrehtem Inhalt: Sie bleibt als "nur B" an ihrer Stelle. Frueher verschob die
+    Objekt-Suche den ganzen Unterschiedsbereich mit und die Linie fehlte im Ergebnis oder lag versetzt."""
+    import numpy as np
+    pa = _sharp_pdf(tmp_path, "a.pdf")
+    pb = _sharp_pdf(tmp_path, "b.pdf", rot=0.4, dx=9, dy=-6, extra=True)
+    compare(app, win, pa, pb)
+    r = win.payload["res"]
+    s = r.ob.shape[1] / 842                                          # Pixel je Punkt
+    y = round(120 * s)
+    band = r.ob[y - 4:y + 5, round(110 * s):round(390 * s)]
+    assert band.any(axis=0).mean() > 0.9                             # fast ueber die ganze Laenge vorhanden
+    assert not r.ob[y - 40:y - 8, round(110 * s):round(390 * s)].any(axis=0).mean() > 0.3   # nicht versetzt
+
+
 def test_sharp_pdf_compare(app, win, tmp_path):
     """Vergleich zweier PDF: Neu (B, verschoben und leicht gedreht ausgerichtet), Ueberlagerungen und Schieber
     werden ebenfalls scharf gerendert und liegen auf dem normalen Bild."""

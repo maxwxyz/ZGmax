@@ -1,12 +1,29 @@
 # Übergabe (Stand 2026-12-18, lokal) – Version **1.2** + Änderungen unter „unreleased“, alles auf `main`, keine offenen Branches
 
 ## Plan und Roadmap
-- `ROADMAP.md` abgeglichen (2026-12-18): unter „Umgesetzt“ scharfer PDF-Zoom in Kacheln und scharfer Zoom für B,
-  Blinken, Nebeneinander, Schieber und Überlagerungen (beide 1.3); die Idee dazu aus „Geplant“ entfernt. Weiter offen:
-  Windows/Linux von Hand prüfen (Installer, Übergabe an laufendes Programm, Drag & Drop, graue Menüs), echte
+- `ROADMAP.md` abgeglichen (2026-12-18): unter „Umgesetzt“ scharfer PDF-Zoom in Kacheln, scharfer Zoom für B, Blinken,
+  Nebeneinander, Schieber und Überlagerungen und „Neues neben verschobenen Objekten bleibt sichtbar“ (alle 1.3). Weiter
+  offen: Windows/Linux von Hand prüfen (Installer, Übergabe an laufendes Programm, Drag & Drop, graue Menüs), echte
   Testzeichnungen in `tests/real/` (Repo **öffentlich**), Absturz-Fix „Schriftfeld lesen“ mit Originaldatei. Ideen:
   Prüfplan mit Ballonnummern + ISO 286, Schriftfeld als Daten, Stückliste, Ordnervergleich als ein PDF, Tastenkürzel,
   Signatur. Keine Firma/Zielgruppe nennen.
+
+## Stand 2026-12-18 (verschobene Objekte: Neues ging verloren)
+- Ursache der „35 px versetzten“ nur-B-Linie: `dc.refine_objects` ersetzte bei einem angenommenen Bereich alle Pixel
+  durch das verschobene B. Neue Linien/Maße im selben Bereich wanderten mit, fielen beim Verschieben aus dem Bereich
+  (Maske `comp`) heraus und fehlten dann ganz im Ergebnis (Beispiele: „1.8 ±0.2“, „SC | F8-LAG“, „EJU13F“ in
+  `alt.tif`/`alt1.tif`).
+- Jetzt: Annahme wie bisher (`after < accept * before`), aber nur Unterschiedspixel umdeuten, die nach der Verschiebung
+  passen (`ea` = nur-A, die das verschobene B deckt; `eb` = nur-B, die verschoben auf A fallen; Kleinstteile <
+  `min_fit`=12 px weg) plus graue Pixel von A-Objekten, die ≥10 % in `ea` liegen und ≥70 % passen. Alles übrige bleibt
+  rot/blau an seiner Stelle; verschobene Objekte sind an alter und neuer Lage grün (wie `refine_by_glyph`).
+- Wichtig: nur-B-Pixel liegen im Ergebnis um die Kachelverschiebung aus `dc.compare` versetzt. `compare(...,
+  offsets=dict)` liefert sie jetzt je Kachel (`shape`, `d[ny, nx, 2]`), `tile_offsets()` je Pixel; `refine_objects(...,
+  offsets=)` rechnet damit (`_refine_on_a`). `diffpipe.run_compare` reicht sie durch.
+- Sichtbar: verschobener Text mit Überdeckung von alter/neuer Lage ist teils grau statt ganz grün (früher sauber grün,
+  weil B an die A-Lage geschoben wurde). Bewusst so gelassen – dafür geht nichts mehr verloren.
+- `tests/golden.json` neu erzeugt (gewollte Änderung). Neuer Test `test_compare_keeps_new_line_next_to_shifted`
+  (schlägt mit altem Code fehl). 225 Tests grün, ENGLISH-OK, Mac-Bau + Selbsttest OK.
 
 ## Stand 2026-12-18 (scharfer Zoom im Vergleich)
 - `canvas.set_vector_src(a, b)`: B bekommt `T` (Seitenpixel B → Anzeige) aus `dp.map_points_tf` mit `cache["tf"]`,
@@ -18,8 +35,8 @@
   per Clip. Zeichnen immer auf die Zeichnungsfläche geclippt. `_sharp_frame` (paintEvent) – Wünsche gelten je Zeichnen.
 - Wichtig: `dc.compare` verschiebt B je Kachel (max_shift) – „nur B“ liegt im Ergebnis dann anders als im global
   ausgerichteten B (im Test 35 px). `_sharp_overlay` prüft deshalb, ob die scharfe Kachel alle Ergebnislinien deckt;
-  sonst `None` → dort bleibt das Rasterbild (nichts geht verloren). Ob die 35-px-Verschiebung im Ergebnis selbst
-  gewollt ist (blau unter der echten Lage), wäre eine eigene Prüfung wert.
+  sonst `None` → dort bleibt das Rasterbild (nichts geht verloren). Die 35-px-Abweichung ist geprüft und behoben
+  (siehe oben).
 - Tests: `test_sharp_pdf_compare` (Lage B/D/O/N/R gegen Rasterbild, „nur B“ nie verloren, Schieber, Nebeneinander,
   Blinken). 224 Tests grün, Mac-Bau + Selbsttest OK. Messung: Überlagerungs-Kachel ~4 ms, längster Takt ~27 ms.
 

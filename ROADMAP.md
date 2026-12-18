@@ -77,6 +77,8 @@ später           💡 3D-Modelle (eigenes Werkzeug)
 - ✅ Ausrichten (global, Kacheln, Drehung, Maßstab), manuelles Ausrichten mit 3 Punkten (0.5–0.6)
 - ✅ Ansichten Alt, Neu, Vergleich, Überlagern, Nebeneinander, Schieber, Blinken (0.5)
 - ✅ Fehlalarme unterdrücken: Schraffur, verschobene Blöcke/Objekte, Kantensäume, Zeichenprüfung, Papierausgleich (0.5–0.6)
+- ✅ Neues neben verschobenen Objekten bleibt an seiner Stelle sichtbar (blau), verschobenes Objekt an alter und
+  neuer Lage grün (1.3)
 - ✅ Exakter Vektorvergleich für CAD-PDF, PDF-Ebenen (0.6)
 - ✅ Ausschnitt, Zonen, Bereiche zuordnen ohne Verzerren (0.6–0.8)
 - ✅ Linienfilter (nur Konturen / nur dünne Linien), Änderungen nach Strichbreite ausklammern (0.7)
