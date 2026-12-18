@@ -1322,28 +1322,44 @@ class MainWindow(LayoutMixin, PanelsMixin, ReviewMixin, FeaturesMixin, SearchMix
             return None
         return de.geometry_width_from_strokes(hist)
 
-    def _sharp_source(self, snap):
-        """Quelle fuer scharfes Nachrendern beim starken Hineinzoomen (Zeichnung A bzw. die Einzelzeichnung), nur wenn
-        das angezeigte Bild genau die PDF/SVG-Seite ist: kein Linienfilter, kein Vektorfilter. Bildaenderungen
-        (Ausschnitt verschieben ...) beruecksichtigt _sharp_apply."""
-        path = snap.get("pa")
-        if not path or os.path.splitext(path)[1].lower() not in dc.VECTOR_EXT or snap.get("vec"):
-            return None
-        if snap["params"].lines != "all" or snap.get("vf") not in (None, (None, None)):
+    @staticmethod
+    def _sharp_file(path, snap):
+        """Grunddaten einer PDF/SVG-Quelle fuers scharfe Nachrendern (oder None)."""
+        if not path or os.path.splitext(path)[1].lower() not in dc.VECTOR_EXT:
             return None
         try:
             st = os.stat(path)
-            stamp = (st.st_mtime_ns, st.st_size)                # Datei geaendert: neu oeffnen, nichts Altes zeigen
         except OSError:
             return None
+        # stamp: Datei geaendert -> neu oeffnen, nichts Altes zeigen
+        return dict(path=path, dpi=snap["dpi"], hidden=tuple(snap.get("pdf_off", ())), stamp=(st.st_mtime_ns, st.st_size))
+
+    def _sharp_source(self, snap):
+        """Quellen (A, B) fuer scharfes Nachrendern beim starken Hineinzoomen, nur wenn die angezeigten Bilder genau
+        die PDF/SVG-Seiten sind: kein Linienfilter, kein Vektorfilter. B bekommt die Umrechnung T (Seitenpixel ->
+        Anzeige), mit der es zugeschnitten und ausgerichtet wurde. Bildaenderungen beruecksichtigt _sharp_apply."""
+        if snap.get("vec") or snap["params"].lines != "all" or snap.get("vf") not in (None, (None, None)):
+            return None, None
+        a = self._sharp_file(snap.get("pa"), snap)
         crop = snap.get("crop") if not snap.get("single") else None
-        return dict(path=path, page=snap["page_a"], dpi=snap["dpi"], off=(crop[0], crop[1]) if crop else (0, 0),
-                    hidden=tuple(snap.get("pdf_off", ())), stamp=stamp)
+        if a:
+            a.update(page=snap["page_a"], off=(crop[0], crop[1]) if crop else (0, 0))
+        b = None if snap.get("single") else self._sharp_file(snap.get("pb"), snap)
+        if b:
+            pts = np.float64([[0, 0], [1000, 0], [0, 1000]])    # affine Umrechnung aus drei Punkten
+            box = self.cache.get("box_b")
+            q = dp.map_points_tf(pts, self.cache.get("tf"), box=box, manual=snap.get("manual"))
+            T = cv2.getAffineTransform(pts.astype(np.float32), q.astype(np.float32)).astype(float)
+            b.update(page=snap["page_b"], T=tuple(tuple(float(x) for x in row) for row in T))
+        return a, b
 
     def _sharp_apply(self):
         """Scharfes Nachrendern nur, solange die gezeigte Zeichnung unbearbeitet ist - sonst zeigte es beim
         Hineinzoomen den alten Inhalt der Datei (z. B. einen verschobenen Ausschnitt an der alten Stelle)."""
-        self.canvas.set_vector_src(None if getattr(self, "_edit_ver", 0) else getattr(self, "_sharp_base", None))
+        a, b = getattr(self, "_sharp_base", None) or (None, None)
+        if getattr(self, "_edit_ver", 0):
+            a = b = None
+        self.canvas.set_vector_src(a, b)
 
     def _scan_hint(self):
         """Einmal je Datei beim Ansehen einer Rasterzeichnung: schiefer Scan oder Foto eines Blatts? Dann Hinweis mit

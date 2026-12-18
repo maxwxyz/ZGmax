@@ -1982,21 +1982,32 @@ def test_no_banner_after_compare(app, win, pair):
     assert "Prüfen starten" in win.statusBar().currentMessage() or win.act_review_start.isEnabled()
 
 
-def _sharp_pdf(tmp_path, name="t.pdf"):
+def _sharp_pdf(tmp_path, name="t.pdf", rot=0.0, dx=0.0, dy=0.0, extra=False):
+    """Testzeichnung als PDF; B-Fassung: um rot Grad gedreht und um dx/dy verschoben, extra = zusaetzliche Linie."""
+    import math
     import pymupdf
     pa = str(tmp_path / name)
     d = pymupdf.open()
     pg = d.new_page(width=842, height=595)
+    c, s_ = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+    T = lambda x, y: (421 + (x - 421) * c - (y - 297) * s_ + dx, 297 + (x - 421) * s_ + (y - 297) * c + dy)  # noqa: E731
+    m = pymupdf.Matrix(1, 1).prerotate(rot)
     for i in range(8):
-        pg.insert_text((60, 80 + i * 12), f"Hinweis {i}: Bohrung 6 H7", fontsize=6)
-    for i in range(0, 842, 23):
-        pg.draw_line((i, 150), (i + 40, 590), width=0.6)
+        pg.insert_text(T(60, 80 + i * 12), f"Hinweis {i}: Bohrung 6 H7", fontsize=6, morph=(pymupdf.Point(T(60, 80 + i * 12)), m))
+    rnd = __import__("random").Random(7)                          # unregelmaessig: Ausrichtung rastet eindeutig ein
+    for _ in range(60):
+        x, y = rnd.uniform(40, 800), rnd.uniform(140, 560)
+        pg.draw_line(T(x, y), T(x + rnd.uniform(-120, 120), y + rnd.uniform(-90, 90)), width=rnd.choice((0.4, 0.7, 1.2)))
+    for i in range(12):
+        pg.draw_circle(T(500 + 25 * (i % 4), 60 + 25 * (i // 4)), 8, width=0.5)
+    if extra:
+        pg.draw_line(T(100, 120), T(400, 120), width=0.8)
     d.save(pa)
     d.close()
     return pa
 
 
-def _sharp_wait(app, c, timeout=5):
+def _sharp_wait(app, c, timeout=10):
     import time
     t0 = time.time()
     while time.time() - t0 < timeout:
@@ -2007,30 +2018,48 @@ def _sharp_wait(app, c, timeout=5):
         time.sleep(0.02)
 
 
+def _sharp_check(c, kind, max_err):
+    """Kachel mit der meisten Tinte, auf Bildaufloesung verkleinert, liegt deckungsgleich auf dem normalen Bild:
+    beste Verschiebung (0, 0), mittlere Abweichung klein."""
+    import cv2
+    import numpy as np
+    import ui_canvas_sharp as ucs
+    tiles = [(k, t) for k, t in c._sharp_tiles.items() if k[0] == kind and t["img"] is not None]
+    assert tiles, kind
+    k, t = max(tiles, key=lambda kt: (255 - c.sharp_array(kt[1]["img"])).sum())
+    q = k[1]
+    assert q == 4.0                                               # ganzzahlige Stufe: Kachel = 64 Bildpixel
+    n = ucs.TILE // 4
+    x0, y0 = k[2] * n, k[3] * n
+    small = cv2.resize(c.sharp_array(t["img"]), (n, n), interpolation=cv2.INTER_AREA).astype(int)
+    h, w = c.shape
+    best = None
+    for sy in range(-2, 3):
+        for sx in range(-2, 3):
+            if x0 + sx < 0 or y0 + sy < 0 or x0 + sx + n > w or y0 + sy + n > h:
+                continue
+            ref = c._layer(kind, 0, y0 + sy, y0 + sy + n, x0 + sx, x0 + sx + n).astype(int)
+            e = np.abs(small - ref).mean()
+            if best is None or e < best[0]:
+                best = (e, sx, sy)
+    assert best[1:] == (0, 0) and best[0] < max_err, (kind, best)
+
+
 def test_sharp_pdf_zoom(app, win, tmp_path):
     """Stark gezoomte PDF: sichtbarer Ausschnitt wird aus der Datei in Kacheln scharf nachgerendert (nur Anzeige),
     deckungsgleich mit dem normalen Bild."""
-    import cv2
-    import numpy as np
     import ui_canvas_sharp as ucs
     pa = _sharp_pdf(tmp_path)
     win._set_file("A", pa)
     wait(app, lambda: win.payload is not None and not win.running)
     c = win.canvas
-    assert c.vector_src and c.vector_src["path"] == pa
-    c.zoom_to(6.0, 300, 220)
+    assert c.vector_src and c.vector_src["path"] == pa and c.vector_src_b is None
+    c.zoom_to(4.0, 300, 220)
     _sharp_wait(app, c)
     tiles = {k: t for k, t in c._sharp_tiles.items() if t["img"] is not None}
-    assert tiles and all(k[0] >= ucs.SHARP_FROM for k in tiles)
-    k, t = next(iter(tiles.items()))
+    assert tiles and all(k[1] >= ucs.SHARP_FROM for k in tiles)
     assert max(t["img"].width() for t in tiles.values()) >= ucs.TILE   # Bildschirmaufloesung, nicht die 200 dpi
-    # Lage: Kachel auf Bildaufloesung verkleinert = derselbe Ausschnitt des normalen Bildes
-    q = k[0]
-    x0, y0, x1, y1 = t["rect"]
-    small = cv2.resize(c.sharp_array(t["img"]), (round((x1 - x0)), round((y1 - y0))), interpolation=cv2.INTER_AREA)
-    ref = c._layer("A", 0, round(y0), round(y0) + small.shape[0], round(x0), round(x0) + small.shape[1])
-    assert abs(x0 * q - round(x0 * q)) < 1e-6 and small.shape == ref.shape
-    assert np.abs(small.astype(int) - ref.astype(int)).mean() < 6
+    _sharp_check(c, "A", 8)
     c.invert = True                                                # dunkle Ansicht: umgekehrte Kachel bei Bedarf
     c.repaint()
     assert any(t["inv"] is not None for t in tiles.values())
@@ -2046,6 +2075,49 @@ def test_sharp_pdf_zoom(app, win, tmp_path):
     assert c.vector_src is None and not c._sharp_tiles             # Linienfilter: Bild weicht von der PDF ab
 
 
+def test_sharp_pdf_compare(app, win, tmp_path):
+    """Vergleich zweier PDF: Neu (B, verschoben und leicht gedreht ausgerichtet), Ueberlagerungen und Schieber
+    werden ebenfalls scharf gerendert und liegen auf dem normalen Bild."""
+    import numpy as np
+    pa = _sharp_pdf(tmp_path, "a.pdf")
+    pb = _sharp_pdf(tmp_path, "b.pdf", rot=0.4, dx=9, dy=-6, extra=True)
+    compare(app, win, pa, pb)
+    c = win.canvas
+    assert c.vector_src and c.vector_src_b and c.vector_src_b["T"] != ((1, 0, 0), (0, 1, 0))
+    for mode, err in (("B", 10), ("D", 45), ("O", 45), ("N", 45), ("R", 45)):
+        win._set_mode(mode)
+        c.zoom_to(4.0, 600, 500)
+        _sharp_wait(app, c)
+        _sharp_check(c, mode, err)
+    win._set_mode("D")                 # nichts geht verloren: Kachel mit "nur B" zeigt blau oder das normale Bild
+    c.zoom_to(4.0, 600, 500)
+    _sharp_wait(app, c)
+    blue = 0
+    for k, t in c._sharp_tiles.items():
+        if k[0] != "D":
+            continue
+        x0, y0 = k[2] * 64, k[3] * 64
+        if c.res.ob[y0:y0 + 64, x0:x0 + 64].sum() > 6:
+            blue += 1
+            assert t["parts"] is None or 4 in np.unique(t["parts"][1])
+    assert blue and any(t["parts"] is not None for k, t in c._sharp_tiles.items() if k[0] == "D")
+    win._set_mode("S")                                             # Schieber: A links, B rechts
+    c.zoom_to(4.0, 600, 500)
+    _sharp_wait(app, c)
+    kinds = {k[0] for k in c._sharp_tiles}
+    assert {"A", "B"} <= kinds
+    for mode in ("Y", "K"):                                        # Nebeneinander, Blinken: A und B scharf
+        c._sharp_tiles.clear()
+        win._set_mode(mode)
+        c.zoom_to(4.0, 600, 500)
+        _sharp_wait(app, c)
+        if mode == "K":
+            c.blink_b = not c.blink_b
+            c.repaint()
+            _sharp_wait(app, c)
+        assert {"A", "B"} <= {k[0] for k in c._sharp_tiles}, mode
+
+
 def test_sharp_off_after_edit(app, win, tmp_path):
     """Ausschnitt verschoben: kein scharfes Nachrendern mehr (es zeigte den alten Inhalt an der alten Stelle);
     nach Rueckgaengig wieder an. Lupe und schwebender Ausschnitt fordern keine Kacheln an."""
@@ -2055,7 +2127,7 @@ def test_sharp_off_after_edit(app, win, tmp_path):
     c = win.canvas
     src = c.vector_src
     assert src
-    c.zoom_to(6.0, 300, 220)
+    c.zoom_to(4.0, 300, 220)
     _sharp_wait(app, c)
     assert c._sharp_tiles
     win._apply_move((100, 200, 400, 400), 50, 30, False)

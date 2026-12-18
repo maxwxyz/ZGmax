@@ -48,7 +48,6 @@ später           💡 3D-Modelle (eigenes Werkzeug)
 | Prüfplan mit Ballonnummern (alle Maße nummeriert, Nenn-/Grenzmaße, Spalte „Ist“), Passungen nach ISO 286 | Erstmuster- und Prüfberichte ohne Abtippen | 💡 |
 | Schriftfeld als Daten (Benennung, Nummer, Index, Werkstoff …), Stückliste gegen Positionsnummern | Strukturierte Daten aus der Zeichnung | 💡 |
 | Ordnervergleich als ein gemeinsamer PDF-Bericht | Ein Dokument statt eines je Paar | 💡 |
-| Scharfer Zoom auch für Neu (B), Nebeneinander und Überlagerung (Lage von B mit der Ausrichtung umrechnen) | Feine Schrift überall scharf | 💡 |
 | Tastenkürzel selbst belegen | Gewohnte Kürzel aus anderen Programmen | 💡 |
 | macOS-App mit Entwicklerzertifikat signieren | Keine Warnung beim ersten Start | 💡 (braucht Apple-Entwicklerkonto) |
 | 3D-Modelle mit PMI (STEP AP242, JT, 3D-PDF) vergleichen – eigenes Werkzeug | Gleiche Prüfung für 3D-Daten (Vorlage: [docs/Prompt_3D_PMI_Viewer.md](docs/Prompt_3D_PMI_Viewer.md)) | 💡 |
@@ -65,6 +64,7 @@ später           💡 3D-Modelle (eigenes Werkzeug)
 ### Öffnen und Anzeigen
 - ✅ PDF/SVG beim starken Hineinzoomen scharf (sichtbarer Ausschnitt aus der Datei) (0.9)
 - ✅ Scharfer PDF-Zoom in Kacheln (ohne Ruckeln, Verschieben rendert nur Neues), aus nach Bildänderungen (1.3)
+- ✅ Scharfer PDF-Zoom auch für Neu (B), Blinken, Nebeneinander, Schieber und Überlagerungen (1.3)
 - ✅ Hinweis bei sehr großen Blättern mit Knopf für geringere Auflösung (0.9)
 - ✅ Formate: PDF, TIFF (mehrseitig), PNG, JPG, BMP, WebP, JP2, GIF, SVG, XPS, DXF; Transparenz, 16 Bit, CMYK (0.6)
 - ✅ Passwortgeschützte PDF mit Passwortabfrage; verständliche Meldungen bei leeren/beschädigten Dateien (0.6)

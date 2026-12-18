@@ -1,12 +1,27 @@
 # Übergabe (Stand 2026-12-18, lokal) – Version **1.2** + Änderungen unter „unreleased“, alles auf `main`, keine offenen Branches
 
 ## Plan und Roadmap
-- `ROADMAP.md` abgeglichen (2026-12-18): neu unter „Umgesetzt“ scharfer PDF-Zoom in Kacheln (1.3); neue Idee 💡
-  scharfer Zoom auch für B/Nebeneinander/Überlagerung (Lage von B über die Ausrichtung umrechnen). Weiter offen:
+- `ROADMAP.md` abgeglichen (2026-12-18): unter „Umgesetzt“ scharfer PDF-Zoom in Kacheln und scharfer Zoom für B,
+  Blinken, Nebeneinander, Schieber und Überlagerungen (beide 1.3); die Idee dazu aus „Geplant“ entfernt. Weiter offen:
   Windows/Linux von Hand prüfen (Installer, Übergabe an laufendes Programm, Drag & Drop, graue Menüs), echte
   Testzeichnungen in `tests/real/` (Repo **öffentlich**), Absturz-Fix „Schriftfeld lesen“ mit Originaldatei. Ideen:
   Prüfplan mit Ballonnummern + ISO 286, Schriftfeld als Daten, Stückliste, Ordnervergleich als ein PDF, Tastenkürzel,
   Signatur. Keine Firma/Zielgruppe nennen.
+
+## Stand 2026-12-18 (scharfer Zoom im Vergleich)
+- `canvas.set_vector_src(a, b)`: B bekommt `T` (Seitenpixel B → Anzeige) aus `dp.map_points_tf` mit `cache["tf"]`,
+  `cache["box_b"]`, `snap["manual"]` (drei Punkte → `cv2.getAffineTransform`), `MainWindow._sharp_file/_sharp_source`.
+  MuPDF rendert B direkt mit dieser Matrix (`_sharp_render`, Kachel immer TILE×TILE in Anzeige-Lage).
+- Kachel-Schlüssel `(Ansicht, Stufe, i, j)`, `NEEDS` je Ansicht. A/B: Originalfarben. D/O/N/R (`_sharp_overlay`):
+  Farbcode je Bildpixel aus `_layer(...)` (3×3-Nachbar für Kantenpixel), Deckung aus der Dunkelheit von A (rot), B
+  (blau) bzw. beiden (grau/grün); Zonenfarbe als Papier; dunkle Ansicht über `_CODE_COL_INV`. Schieber: A links/B rechts
+  per Clip. Zeichnen immer auf die Zeichnungsfläche geclippt. `_sharp_frame` (paintEvent) – Wünsche gelten je Zeichnen.
+- Wichtig: `dc.compare` verschiebt B je Kachel (max_shift) – „nur B“ liegt im Ergebnis dann anders als im global
+  ausgerichteten B (im Test 35 px). `_sharp_overlay` prüft deshalb, ob die scharfe Kachel alle Ergebnislinien deckt;
+  sonst `None` → dort bleibt das Rasterbild (nichts geht verloren). Ob die 35-px-Verschiebung im Ergebnis selbst
+  gewollt ist (blau unter der echten Lage), wäre eine eigene Prüfung wert.
+- Tests: `test_sharp_pdf_compare` (Lage B/D/O/N/R gegen Rasterbild, „nur B“ nie verloren, Schieber, Nebeneinander,
+  Blinken). 224 Tests grün, Mac-Bau + Selbsttest OK. Messung: Überlagerungs-Kachel ~4 ms, längster Takt ~27 ms.
 
 ## Stand 2026-12-18 (scharfer PDF-Zoom)
 - Fehler „beim Zoomen an falscher/alter Stelle“: Nach Ausschnitt verschieben / Auswahl leeren / ausschneiden blieb

@@ -30,6 +30,7 @@ class CanvasPaintMixin:
         return self.pd[L][sl]
 
     def paintEvent(self, _):
+        self._sharp_frame += 1                         # scharfe Kacheln: Wuensche gelten je Zeichnen
         p = QPainter(self)
         p.fillRect(self.rect(), QColor(THEME["canvas"]))
         if self.res is None:
@@ -304,9 +305,16 @@ class CanvasPaintMixin:
             m = self.mode
             if m == "K":
                 m = "B" if self.blink_b else "A"
-            sharp = self._sharp_plan(m, S, (x0, y0, x1, y1)) if m != "S" else None   # PDF stark gezoomt: scharf
-            if sharp and sharp[1]:                    # ganz aus scharfen Kacheln: normales Bild nicht noetig
-                self._sharp_paint(p, sharp)
+            vis = (x0, y0, x1, y1)
+            if m == "S":                              # Schieber: links A, rechts B, je scharf
+                cw = self.split * W
+                sharp = [(self._sharp_plan("A", S, vis), QRectF(-1e6, -1e6, cw + 1e6, 2e6)),
+                         (self._sharp_plan("B", S, vis), QRectF(cw, -1e6, 2e6, 2e6))]
+            else:                                     # PDF stark gezoomt: scharf aus der Datei
+                sharp = [(self._sharp_plan(m, S, vis), None)]
+            if all(pl and pl[1] for pl, _ in sharp):  # ganz aus scharfen Kacheln: normales Bild nicht noetig
+                for pl, clip in sharp:
+                    self._sharp_paint(p, pl, clip)
                 return
             if m == "S":
                 ia = self._layer("A", L, ly0, ly1, lx0, lx1)
@@ -325,7 +333,8 @@ class CanvasPaintMixin:
             qi = QImage(img.data, dw, dh, img.strides[0], QImage.Format.Format_BGR888)
             qi.setDevicePixelRatio(dpr)
             p.drawImage(QPointF(px, py), qi)
-            self._sharp_paint(p, sharp)
+            for pl, clip in sharp:
+                self._sharp_paint(p, pl, clip)
 
     def _paint_legend(self, p):
         if not self.show_legend:

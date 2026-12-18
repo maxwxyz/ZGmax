@@ -147,9 +147,11 @@ advanced options and the log.</p>
 
 <h2 id="navigation">Zooming and panning</h2>
 <p>This works <b>always</b>, whichever tool is active. <b>PDF and SVG stay sharp when zooming in strongly:</b> the
-visible section is drawn piece by piece directly from the file at screen resolution (single view and the <i>Old</i>
-view, original colors, without line filter). Panning only adds the newly visible parts; after editing the drawing
-(e.g. <i>Move region</i>) the edited image is shown. Comparing and measuring keep working at the set resolution.</p>
+visible section is drawn piece by piece directly from the files at screen resolution, in every view unless a line or
+vector filter is on (<i>Old</i>/<i>New</i> in original colors, overlays in the usual comparison colors). Where the
+result compares a part of B slightly shifted, the normal image stays there. Panning only adds the newly visible parts;
+after editing the drawing (e.g. <i>Move region</i>) the edited image is shown. Comparing and measuring keep working at
+the set resolution.</p>
 <table>
 <tr><th>Action</th><th>Effect</th></tr>
 <tr><td>Mouse wheel</td><td>Zoom at the mouse position</td></tr>
