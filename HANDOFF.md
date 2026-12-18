@@ -1,4 +1,4 @@
-# Übergabe (Stand 2026-12-18, lokal) – Version **1.2** + Änderungen unter „unreleased“, alles auf `main`, keine offenen Branches
+# Übergabe (Stand 2026-12-18, lokal) – Version **1.3** veröffentlicht (Tag `v1.3`), alles auf `main`, keine offenen Branches
 
 ## Plan und Roadmap
 - `ROADMAP.md` abgeglichen (2026-12-18): unter „Umgesetzt“ scharfer PDF-Zoom in Kacheln, scharfer Zoom für B, Blinken,
@@ -7,6 +7,10 @@
   Testzeichnungen in `tests/real/` (Repo **öffentlich**), Absturz-Fix „Schriftfeld lesen“ mit Originaldatei. Ideen:
   Prüfplan mit Ballonnummern + ISO 286, Schriftfeld als Daten, Stückliste, Ordnervergleich als ein PDF, Tastenkürzel,
   Signatur. Keine Firma/Zielgruppe nennen.
+
+## Stand 2026-12-18 (Release 1.3)
+- `packaging/release.py minor` → 1.3 (scharfer PDF-Zoom inkl. Vergleich, Korrektur verschobene Objekte). Tag `v1.3`
+  gepusht, Workflow „Release“ baut alle Plattformen und veröffentlicht. `unreleased` ist leer.
 
 ## Stand 2026-12-18 (Doku-Abgleich)
 - Anleitung DE/EN abschnittsweise abgeglichen (gleiche Abschnitte, Listen, Tabellen, Tasten): in DE fehlten

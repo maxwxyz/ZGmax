@@ -1,5 +1,12 @@
 # ZGmax – Änderungshistorie
 
+## Version 1.3 vom 18.12.2026
+
+- Starkes Hineinzoomen in PDF/SVG: Nach „Ausschnitt verschieben“ oder Leeren einer Auswahl zeigte die scharfe Ansicht stellenweise noch den alten Inhalt an der alten Stelle. Behoben; die Lupe lässt die Ansicht nicht mehr dauernd neu zeichnen, ein- und ausgeblendete PDF-Ebenen und eine geänderte Datei werden richtig übernommen.
+- Scharfe PDF-Ansicht schneller: Sie entsteht in kleinen Kacheln, ohne die Bedienung aufzuhalten. Beim Verschieben werden nur neu sichtbare Stellen gerendert, beim Zoomen bleibt die vorige scharfe Ansicht stehen, bis die neue da ist.
+- Scharfer PDF-Zoom jetzt auch im Vergleich: Neu (B), Blinken, Nebeneinander, Schieber und die Überlagerungen zeigen Linien und Schrift beim starken Hineinzoomen scharf aus den Dateien, in den gewohnten Farben. Wo das Ergebnis B stellenweise anders legt, bleibt das normale Bild – es geht nichts verloren.
+- Vergleich: Neue Linien, Maße oder Symbole direkt neben einem verschobenen Objekt fehlten manchmal im Ergebnis oder lagen versetzt. Sie bleiben jetzt blau an ihrer Stelle; das verschobene Objekt wird an alter und neuer Lage grün gezeigt.
+
 ## Version 1.2 vom 20.11.2026
 
 - Texterkennung robuster: Jede Erkennung (auch Schriftfeld, Text je Änderung, Tabellen, Diagramm-Achsen) läuft im eigenen Prozess. Stürzt sie ab, läuft das Programm weiter und meldet die übersprungenen Stellen.

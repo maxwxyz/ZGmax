@@ -1,5 +1,12 @@
 # ZGmax – Change history
 
+## Version 1.3 of 2026-12-18
+
+- Zooming far into PDF/SVG: after “Move region” or clearing a selection, the sharp view sometimes still showed the old content at the old place. Fixed; the magnifier no longer makes the view redraw constantly, and shown/hidden PDF layers and a changed file are picked up correctly.
+- Sharp PDF view is faster: it is built in small tiles without holding up the program. Panning only renders newly visible parts; while zooming the previous sharp view stays until the new one is ready.
+- Sharp PDF zoom now also when comparing: New (B), blink, side by side, slider and the overlays show lines and text sharply from the files when zoomed far in, in the usual colors. Where the result places B slightly differently, the normal image stays – nothing is lost.
+- Compare: new lines, dimensions or symbols right next to a moved object were sometimes missing from the result or shown in the wrong place. They now stay blue where they are; the moved object is shown green at its old and new position.
+
 ## Version 1.2 of 2026-11-20
 
 - More robust text recognition: every recognition (also title block, text per change, tables, chart axes) runs in its own process. If it crashes, the program keeps running and reports the skipped places.
