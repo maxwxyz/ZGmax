@@ -10,7 +10,11 @@
 
 ## Stand 2026-12-18 (Release 1.3)
 - `packaging/release.py minor` → 1.3 (scharfer PDF-Zoom inkl. Vergleich, Korrektur verschobene Objekte). Tag `v1.3`
-  gepusht, Workflow „Release“ baut alle Plattformen und veröffentlicht. `unreleased` ist leer.
+  gepusht, Workflow „Release“ hat alle Plattformen gebaut und veröffentlicht: https://github.com/maxwxyz/ZGmax/releases/tag/v1.3
+  (Linux x64/ARM, macOS ARM, Windows Zip + Setup). `unreleased` ist leer.
+- Beobachten: Im ersten Lauf stürzte unter Windows `test_text_store_by_content_not_name` ab (access violation in
+  `Job.__init__` → `QThread.__init__`, beim Öffnen direkt nach `close_document`). Neustart des Jobs lief durch –
+  sporadisch. Tritt es wieder auf: Job-Aufräumen (`Job.release`/`deleteLater`) bei `close_document` prüfen.
 
 ## Stand 2026-12-18 (Doku-Abgleich)
 - Anleitung DE/EN abschnittsweise abgeglichen (gleiche Abschnitte, Listen, Tabellen, Tasten): in DE fehlten
