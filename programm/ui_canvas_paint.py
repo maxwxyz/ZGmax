@@ -234,10 +234,14 @@ class CanvasPaintMixin:
         q.rotate(90 * (self.rot % 4))
         q.translate(-D / 2, -D / 2)
         h, w = self.shape
-        self._paint_image(q, D, D)
-        self._paint_overlays(q, w, h)
-        q.end()
-        self.scale, self.ox, self.oy, self.show_regs, self.mode, self.rot = keep
+        self._sharp_drawonly = True               # Lupe: vorhandene scharfe Kacheln nutzen, keine anfordern
+        try:
+            self._paint_image(q, D, D)
+            self._paint_overlays(q, w, h)
+        finally:
+            self._sharp_drawonly = False
+            q.end()
+            self.scale, self.ox, self.oy, self.show_regs, self.mode, self.rot = keep
         path = QPainterPath()
         path.addEllipse(QPointF(cx, cy), D / 2, D / 2)
         p.save()
@@ -300,6 +304,10 @@ class CanvasPaintMixin:
             m = self.mode
             if m == "K":
                 m = "B" if self.blink_b else "A"
+            sharp = self._sharp_plan(m, S, (x0, y0, x1, y1)) if m != "S" else None   # PDF stark gezoomt: scharf
+            if sharp and sharp[1]:                    # ganz aus scharfen Kacheln: normales Bild nicht noetig
+                self._sharp_paint(p, sharp)
+                return
             if m == "S":
                 ia = self._layer("A", L, ly0, ly1, lx0, lx1)
                 ib = self._layer("B", L, ly0, ly1, lx0, lx1)
@@ -317,8 +325,7 @@ class CanvasPaintMixin:
             qi = QImage(img.data, dw, dh, img.strides[0], QImage.Format.Format_BGR888)
             qi.setDevicePixelRatio(dpr)
             p.drawImage(QPointF(px, py), qi)
-            if m != "S":
-                self._sharp_paint(p, m, S, (x0, y0, x1, y1))          # PDF stark gezoomt: scharf nachrendern
+            self._sharp_paint(p, sharp)
 
     def _paint_legend(self, p):
         if not self.show_legend:

@@ -1324,15 +1324,26 @@ class MainWindow(LayoutMixin, PanelsMixin, ReviewMixin, FeaturesMixin, SearchMix
 
     def _sharp_source(self, snap):
         """Quelle fuer scharfes Nachrendern beim starken Hineinzoomen (Zeichnung A bzw. die Einzelzeichnung), nur wenn
-        das angezeigte Bild genau die PDF/SVG-Seite ist: keine Bearbeitung, kein Linienfilter, kein Vektorfilter."""
+        das angezeigte Bild genau die PDF/SVG-Seite ist: kein Linienfilter, kein Vektorfilter. Bildaenderungen
+        (Ausschnitt verschieben ...) beruecksichtigt _sharp_apply."""
         path = snap.get("pa")
         if not path or os.path.splitext(path)[1].lower() not in dc.VECTOR_EXT or snap.get("vec"):
             return None
-        if getattr(self, "_edit_ver", 0) or snap["params"].lines != "all" or snap.get("vf") not in (None, (None, None)):
+        if snap["params"].lines != "all" or snap.get("vf") not in (None, (None, None)):
+            return None
+        try:
+            st = os.stat(path)
+            stamp = (st.st_mtime_ns, st.st_size)                # Datei geaendert: neu oeffnen, nichts Altes zeigen
+        except OSError:
             return None
         crop = snap.get("crop") if not snap.get("single") else None
         return dict(path=path, page=snap["page_a"], dpi=snap["dpi"], off=(crop[0], crop[1]) if crop else (0, 0),
-                    hidden=tuple(snap.get("pdf_off", ())))
+                    hidden=tuple(snap.get("pdf_off", ())), stamp=stamp)
+
+    def _sharp_apply(self):
+        """Scharfes Nachrendern nur, solange die gezeigte Zeichnung unbearbeitet ist - sonst zeigte es beim
+        Hineinzoomen den alten Inhalt der Datei (z. B. einen verschobenen Ausschnitt an der alten Stelle)."""
+        self.canvas.set_vector_src(None if getattr(self, "_edit_ver", 0) else getattr(self, "_sharp_base", None))
 
     def _scan_hint(self):
         """Einmal je Datei beim Ansehen einer Rasterzeichnung: schiefer Scan oder Foto eines Blatts? Dann Hinweis mit
@@ -1366,7 +1377,8 @@ class MainWindow(LayoutMixin, PanelsMixin, ReviewMixin, FeaturesMixin, SearchMix
         self._set_origin(snap["origin"])           # Anmerkungen/Zonen haften am Blatt, nicht am Ausschnitt
         self.canvas.set_data(r["res"], r["pa"], r["pb"], r["pd"], r["regs"], keep_view=keep, po=r["po"],
                              pc=r.get("pc"))
-        self.canvas.set_vector_src(self._sharp_source(snap))
+        self._sharp_base = self._sharp_source(snap)
+        self._sharp_apply()
         self._crop_seen = snap["crop"]
         self.canvas.zones = self._local_zones()
         self._refresh_frame()

@@ -1,18 +1,29 @@
-# Übergabe (Stand 2026-11-25, lokal) – **Version 1.2** (Tag `v1.2`), alles auf `main`, keine offenen Branches
-
-**Versionsnummern neu (2026-10-26):** aktuelle Version **0.8**. Die früheren 2.0/2.1/2.2 heißen jetzt 0.5/0.6/0.7
-(CHANGELOG, Git-Tags `v0.6`, `v0.7`, `v0.8`; die alten Tags `v2.1`/`v2.2` sind gelöscht). `version.OLD_NUMBERS`
-ordnet alte Nummern in Projekten und Einstellungen richtig ein. Wo unten „2.1“/„2.2“ steht, ist 0.6/0.7 gemeint.
-
-Der Cloud-Branch `wip/ui-runde-8d9lrn` ist per Fast-Forward in `main` und gelöscht.
+# Übergabe (Stand 2026-12-18, lokal) – Version **1.2** + Änderungen unter „unreleased“, alles auf `main`, keine offenen Branches
 
 ## Plan und Roadmap
-- `ROADMAP.md` abgeglichen (2026-11-25, unverändert): **1.2 veröffentlicht** (Tag `v1.2`): Durchsicht mit 33 Befunden abgearbeitet,
-  Startseite neu (Felder warten, Ziele beim Hineinziehen). Offen: Windows/Linux von Hand prüfen (Installer mit echtem
-  Nutzerkonto, Übergabe an laufendes Programm, Drag & Drop auch auf der Startseite, graue Menüs), echte
-  Testzeichnungen in `tests/real/` (Repo ist **öffentlich** – nur Unvertrauliches), Absturz-Fix „Schriftfeld lesen“
-  mit Originaldatei. Ideen: Prüfplan mit Ballonnummern + ISO-286-Passungen, Schriftfeld als Daten, Stückliste gegen
-  Positionsnummern, Ordnervergleich als ein PDF, Tastenkürzel, Signatur. Keine Firma/Zielgruppe nennen.
+- `ROADMAP.md` abgeglichen (2026-12-18): neu unter „Umgesetzt“ scharfer PDF-Zoom in Kacheln (1.3); neue Idee 💡
+  scharfer Zoom auch für B/Nebeneinander/Überlagerung (Lage von B über die Ausrichtung umrechnen). Weiter offen:
+  Windows/Linux von Hand prüfen (Installer, Übergabe an laufendes Programm, Drag & Drop, graue Menüs), echte
+  Testzeichnungen in `tests/real/` (Repo **öffentlich**), Absturz-Fix „Schriftfeld lesen“ mit Originaldatei. Ideen:
+  Prüfplan mit Ballonnummern + ISO 286, Schriftfeld als Daten, Stückliste, Ordnervergleich als ein PDF, Tastenkürzel,
+  Signatur. Keine Firma/Zielgruppe nennen.
+
+## Stand 2026-12-18 (scharfer PDF-Zoom)
+- Fehler „beim Zoomen an falscher/alter Stelle“: Nach Ausschnitt verschieben / Auswahl leeren / ausschneiden blieb
+  `canvas.vector_src` gesetzt → das scharfe Nachrendern zeigte den alten PDF-Inhalt. Jetzt `MainWindow._sharp_base`
+  (Quelle aus `_sharp_source(snap)`, ohne Bearbeitungsprüfung) + `_sharp_apply()` (aus bei `_edit_ver`), aufgerufen in
+  `_computed`, `_edit_refresh` und am Ende von `_edit_goto` (Rückgängig bis 0 → wieder scharf). Schwebender
+  Ausschnitt (`canvas.float`) zeigt nur das Rasterbild.
+- Weitere Fehler: Lupe forderte eigene Renderings an (Pingpong Haupt-/Lupenansicht alle 120 ms) → `_sharp_drawonly`;
+  wieder eingeblendete PDF-Ebenen blieben aus (Dokument wurde wiederverwendet) und eine geänderte Datei am selben Pfad
+  zeigte den alten Stand → Dokument je Schlüssel neu öffnen, Schlüssel mit `stamp=(mtime_ns, Größe)`.
+- `programm/ui_canvas_sharp.py` neu: Kacheln `TILE`=256 Gerätepixel auf Stufen 2^(k/3) (`sharp_level`), eine
+  DisplayList je Seite, Rendern im Takt (`BUDGET` 25 ms, PyMuPDF hält den GIL – Thread brächte nichts), Ring als
+  Vorrat, LRU (`CACHE_MIN` 400), Lage aus dem gerenderten Pixelrechteck, Kacheln anderer Stufen als Übergang, Rasterbild
+  entfällt, wenn alles scharf ist. `_paint_image` ruft `_sharp_plan` (vorher) und `_sharp_paint` (danach).
+  Messung (synthetische dichte Seite, 1600×1000): längster Takt 35 ms statt ein Block ~0,5–1 s.
+- Tests: `test_sharp_pdf_zoom` (Lage gegen Rasterbild, Verschieben, Umkehr-Ansicht), `test_sharp_off_after_edit`,
+  `test_sharp_reopens_changed_file`. 223 Tests grün, Mac-Bau + Selbsttest OK.
 
 ## Stand 2026-11-25 (GitHub-Speicher)
 - Warnung zum Artifact-Kontingent: alle 49 alten Actions-Artifacts (~10 GB) auf GitHub gelöscht (Release v1.2 hat

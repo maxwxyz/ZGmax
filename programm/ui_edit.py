@@ -293,6 +293,7 @@ class EditMixin:
         pc = (pl.get("pc") or (None,))[0]
         if pc:
             update_levels(pc, r, _half)
+        self._sharp_apply()                                # bearbeitet: nicht mehr scharf aus der Datei rendern
         self.canvas.update()
 
     EDITS_MAX = 1 << 30                # Speicher fuer Rueckgaengig von Bildaenderungen (ganze Blaetter sind gross)
@@ -332,6 +333,7 @@ class EditMixin:
                     im[y0:y1, x0:x1] = patch
                 self._edit_refresh(e["rect"])
             self._edit_ver += -1 if back else 1
+        self._sharp_apply()                                # alles zurueckgenommen: wieder scharf aus der Datei
         self.act_save_drawing.setEnabled(self._edit_ver > 0)
 
     def drawing_edited(self):

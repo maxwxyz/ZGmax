@@ -146,9 +146,10 @@ e.g. measuring mode, snapping, scale and <i>Calibrate</i>; color and size for ma
 advanced options and the log.</p>
 
 <h2 id="navigation">Zooming and panning</h2>
-<p>This works <b>always</b>, whichever tool is active. <b>PDF and SVG stay sharp when zooming in strongly:</b> after a
-short moment the visible section is drawn directly from the file at screen resolution (single view and the <i>Old</i>
-view, original colors, without editing or line filter). Comparing and measuring keep working at the set resolution.</p>
+<p>This works <b>always</b>, whichever tool is active. <b>PDF and SVG stay sharp when zooming in strongly:</b> the
+visible section is drawn piece by piece directly from the file at screen resolution (single view and the <i>Old</i>
+view, original colors, without line filter). Panning only adds the newly visible parts; after editing the drawing
+(e.g. <i>Move region</i>) the edited image is shown. Comparing and measuring keep working at the set resolution.</p>
 <table>
 <tr><th>Action</th><th>Effect</th></tr>
 <tr><td>Mouse wheel</td><td>Zoom at the mouse position</td></tr>

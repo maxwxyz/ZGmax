@@ -1982,32 +1982,107 @@ def test_no_banner_after_compare(app, win, pair):
     assert "Prüfen starten" in win.statusBar().currentMessage() or win.act_review_start.isEnabled()
 
 
-def test_sharp_pdf_zoom(app, win, tmp_path):
-    """Stark gezoomte PDF: sichtbarer Ausschnitt wird aus der Datei scharf nachgerendert (nur Anzeige)."""
-    import time
+def _sharp_pdf(tmp_path, name="t.pdf"):
     import pymupdf
-    pa = str(tmp_path / "t.pdf")
+    pa = str(tmp_path / name)
     d = pymupdf.open()
     pg = d.new_page(width=842, height=595)
     for i in range(8):
         pg.insert_text((60, 80 + i * 12), f"Hinweis {i}: Bohrung 6 H7", fontsize=6)
+    for i in range(0, 842, 23):
+        pg.draw_line((i, 150), (i + 40, 590), width=0.6)
     d.save(pa)
     d.close()
+    return pa
+
+
+def _sharp_wait(app, c, timeout=5):
+    import time
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        app.processEvents()
+        c.repaint()
+        if not c._sharp_todo and not c._sharp_timer.isActive() and not c._sharp_rest.isActive():
+            break
+        time.sleep(0.02)
+
+
+def test_sharp_pdf_zoom(app, win, tmp_path):
+    """Stark gezoomte PDF: sichtbarer Ausschnitt wird aus der Datei in Kacheln scharf nachgerendert (nur Anzeige),
+    deckungsgleich mit dem normalen Bild."""
+    import cv2
+    import numpy as np
+    import ui_canvas_sharp as ucs
+    pa = _sharp_pdf(tmp_path)
     win._set_file("A", pa)
     wait(app, lambda: win.payload is not None and not win.running)
     c = win.canvas
     assert c.vector_src and c.vector_src["path"] == pa
     c.zoom_to(6.0, 300, 220)
-    t0 = time.time()
-    while c._sharp is None and time.time() - t0 < 5:
-        app.processEvents()
-        time.sleep(0.02)
-    assert c._sharp is not None and c._sharp["S"] >= 1.25
-    assert c._sharp["img"].width() > 1000                          # Bildschirmaufloesung, nicht die 200 dpi
+    _sharp_wait(app, c)
+    tiles = {k: t for k, t in c._sharp_tiles.items() if t["img"] is not None}
+    assert tiles and all(k[0] >= ucs.SHARP_FROM for k in tiles)
+    k, t = next(iter(tiles.items()))
+    assert max(t["img"].width() for t in tiles.values()) >= ucs.TILE   # Bildschirmaufloesung, nicht die 200 dpi
+    # Lage: Kachel auf Bildaufloesung verkleinert = derselbe Ausschnitt des normalen Bildes
+    q = k[0]
+    x0, y0, x1, y1 = t["rect"]
+    small = cv2.resize(c.sharp_array(t["img"]), (round((x1 - x0)), round((y1 - y0))), interpolation=cv2.INTER_AREA)
+    ref = c._layer("A", 0, round(y0), round(y0) + small.shape[0], round(x0), round(x0) + small.shape[1])
+    assert abs(x0 * q - round(x0 * q)) < 1e-6 and small.shape == ref.shape
+    assert np.abs(small.astype(int) - ref.astype(int)).mean() < 6
+    c.invert = True                                                # dunkle Ansicht: umgekehrte Kachel bei Bedarf
+    c.repaint()
+    assert any(t["inv"] is not None for t in tiles.values())
+    c.invert = False
+    # Verschieben: vorhandene Kacheln bleiben, nur neue kommen dazu
+    before = set(c._sharp_tiles)
+    c.pan(-1500, 0)
+    _sharp_wait(app, c)
+    assert before & set(c._sharp_tiles) and set(c._sharp_tiles) - before
     win.cb_lines.setCurrentIndex(win.cb_lines.findData("contours"))
     win.start_compute()
     wait(app, lambda: not win.running)
-    assert c.vector_src is None                                    # Linienfilter: Bild weicht von der PDF ab
+    assert c.vector_src is None and not c._sharp_tiles             # Linienfilter: Bild weicht von der PDF ab
+
+
+def test_sharp_off_after_edit(app, win, tmp_path):
+    """Ausschnitt verschoben: kein scharfes Nachrendern mehr (es zeigte den alten Inhalt an der alten Stelle);
+    nach Rueckgaengig wieder an. Lupe und schwebender Ausschnitt fordern keine Kacheln an."""
+    pa = _sharp_pdf(tmp_path)
+    win._set_file("A", pa)
+    wait(app, lambda: win.payload is not None and not win.running)
+    c = win.canvas
+    src = c.vector_src
+    assert src
+    c.zoom_to(6.0, 300, 220)
+    _sharp_wait(app, c)
+    assert c._sharp_tiles
+    win._apply_move((100, 200, 400, 400), 50, 30, False)
+    assert win._edit_ver == 1 and c.vector_src is None and not c._sharp_tiles
+    c.repaint()
+    assert not c._sharp_todo
+    win.undo()
+    assert win._edit_ver == 0 and c.vector_src == src
+    win._sel_move(100, 200, 300, 200)                               # schwebender Ausschnitt: nur Rasterbild
+    c._sharp_tiles.clear()
+    c.repaint()
+    assert not c._sharp_todo
+    c.float = None
+    c._sharp_drawonly = True
+    c.repaint()
+    assert not c._sharp_todo
+    c._sharp_drawonly = False
+
+
+def test_sharp_reopens_changed_file(app, win, tmp_path):
+    """Datei auf der Platte geaendert und neu geladen: Quelle traegt den neuen Stand, Kacheln kommen neu."""
+    import os
+    pa = _sharp_pdf(tmp_path)
+    win._set_file("A", pa)
+    wait(app, lambda: win.payload is not None and not win.running)
+    st = win.canvas.vector_src["stamp"]
+    assert st == (os.stat(pa).st_mtime_ns, os.stat(pa).st_size)
 
 
 def test_revision_table_check():

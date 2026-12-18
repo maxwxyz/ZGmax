@@ -1,7 +1,13 @@
 {
  "unreleased": {
-  "de": [],
-  "en": []
+  "de": [
+   "Starkes Hineinzoomen in PDF/SVG: Nach „Ausschnitt verschieben“ oder Leeren einer Auswahl zeigte die scharfe Ansicht stellenweise noch den alten Inhalt an der alten Stelle. Behoben; die Lupe lässt die Ansicht nicht mehr dauernd neu zeichnen, ein- und ausgeblendete PDF-Ebenen und eine geänderte Datei werden richtig übernommen.",
+   "Scharfe PDF-Ansicht schneller: Sie entsteht in kleinen Kacheln, ohne die Bedienung aufzuhalten. Beim Verschieben werden nur neu sichtbare Stellen gerendert, beim Zoomen bleibt die vorige scharfe Ansicht stehen, bis die neue da ist."
+  ],
+  "en": [
+   "Zooming far into PDF/SVG: after “Move region” or clearing a selection, the sharp view sometimes still showed the old content at the old place. Fixed; the magnifier no longer makes the view redraw constantly, and shown/hidden PDF layers and a changed file are picked up correctly.",
+   "Sharp PDF view is faster: it is built in small tiles without holding up the program. Panning only renders newly visible parts; while zooming the previous sharp view stays until the new one is ready."
+  ]
  },
  "releases": [
   {
